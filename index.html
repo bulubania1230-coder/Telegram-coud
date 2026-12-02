@@ -9,119 +9,203 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<!-- GOOGLE ADSENSE: neeche ca-pub-XXXXXXXXXXXXXXXX ko apni publisher ID se badlo (1 jagah yahan, 1 jagah script me ADS config me) -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script>
 <style>
-.sidebar-active{background:#eef2ff;color:#4f46e5;font-weight:500}
-.view-section{display:none}.view-section.active{display:block}
+body{font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.sidebar-active{background:linear-gradient(90deg,#eef2ff,#f5f3ff);color:#4f46e5;font-weight:600}
+.view-section{display:none}.view-section.active{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* Auth */
+.auth-bg{background:radial-gradient(1200px 600px at 10% -10%,#4f46e5 0,transparent 60%),radial-gradient(900px 600px at 110% 110%,#c026d3 0,transparent 55%),#0b1020}
+.blob{position:absolute;border-radius:9999px;filter:blur(70px);opacity:.35;animation:float 10s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-30px) scale(1.08)}}
+.glass{background:rgba(255,255,255,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.15)}
+.auth-input{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:.85rem;padding:.8rem 1rem .8rem 2.6rem;font-size:.9rem;outline:none;transition:.2s}
+.auth-input::placeholder{color:rgba(255,255,255,.45)}
+.auth-input:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.25)}
+.btn-grad{background:linear-gradient(135deg,#6366f1,#a855f7);transition:.2s}
+.btn-grad:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-grad:disabled{opacity:.6;transform:none}
+.tab-on{background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff}
+.card-hover{transition:.2s}.card-hover:hover{transform:translateY(-2px);box-shadow:0 10px 25px -10px rgba(79,70,229,.35)}
+.ad-box{min-height:0}
 </style>
 </head>
-<body class="bg-[#f8fafc] text-slate-800 font-sans flex h-screen overflow-hidden">
+<body class="bg-[#f6f7fb] text-slate-800">
 
-<!-- LOGIN SCREEN -->
-<div id="loginScreen" class="fixed inset-0 z-[200] bg-[#f8fafc] flex items-center justify-center p-6">
-  <div class="bg-white border rounded-2xl shadow-xl p-8 w-full max-w-sm text-center">
-    <div class="w-14 h-14 rounded-xl bg-indigo-600 flex items-center justify-center text-white mx-auto mb-4 text-2xl"><i class="fa-solid fa-paper-plane"></i></div>
-    <h1 class="text-2xl font-bold mb-1">TeleStore Cloud</h1>
-    <p class="text-sm text-slate-500 mb-6">Login ya register karne ke liye Google se sign in karo</p>
-    <button onclick="googleLogin()" class="w-full flex items-center justify-center gap-3 border border-slate-300 rounded-lg py-3 font-medium hover:bg-slate-50">
-      <i class="fa-brands fa-google text-red-500"></i> Continue with Google
-    </button>
-  </div>
+<!-- Splash -->
+<div id="splash" class="fixed inset-0 z-[200] auth-bg flex items-center justify-center">
+  <div class="text-white text-center"><i class="fa-solid fa-paper-plane text-4xl mb-4 animate-pulse"></i><p class="text-sm opacity-70">Loading...</p></div>
 </div>
 
-<div id="mobileOverlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden" onclick="closeSidebar()"></div>
-
-<div id="errorToast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[300] hidden items-center gap-3 max-w-[90vw]">
+<!-- Toast -->
+<div id="errorToast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-xl shadow-2xl z-[300] hidden items-center gap-3 max-w-[92vw]">
   <i class="fa-solid fa-triangle-exclamation"></i><span id="errorToastMsg" class="text-sm">Error</span>
   <button onclick="hideToast()" class="ml-3"><i class="fa-solid fa-xmark"></i></button>
 </div>
 
-<aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-30 -translate-x-full lg:translate-x-0 transition-transform flex flex-col">
-  <div class="h-16 flex items-center px-6 border-b border-slate-100">
-    <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white mr-3"><i class="fa-solid fa-paper-plane"></i></div>
-    <span class="font-semibold text-lg">TeleStore <span class="text-slate-400 font-normal">Cloud</span></span>
-  </div>
-  <div class="flex-1 py-4 px-3 space-y-1">
-    <p class="px-3 text-xs font-semibold text-slate-400 uppercase mb-2">Storage</p>
-    <a href="#" onclick="switchView('dashboard');return false" id="nav-dashboard" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-solid fa-border-all w-6 text-slate-400"></i> Dashboard</a>
-    <a href="#" onclick="switchView('files');return false" id="nav-files" class="flex items-center px-3 py-2.5 text-sm rounded-lg sidebar-active"><i class="fa-regular fa-folder-open w-6 text-indigo-600"></i> My files</a>
-    <a href="#" onclick="switchView('telegram');return false" id="nav-telegram" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-regular fa-paper-plane w-6 text-slate-400"></i> Telegram</a>
-  </div>
-  <div class="p-4 border-t border-slate-100">
-    <div class="flex items-center bg-slate-50 p-2 rounded-xl">
-      <img id="userPhoto" class="w-8 h-8 rounded-full mr-3 hidden" referrerpolicy="no-referrer">
-      <div id="userInitial" class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold mr-3">F</div>
-      <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate" id="userName">User Profile</p><p class="text-xs text-slate-500" id="connLabel">Not connected</p></div>
-      <button onclick="logout()" title="Logout" class="text-slate-400 hover:text-red-600 ml-2"><i class="fa-solid fa-right-from-bracket"></i></button>
-    </div>
-  </div>
-</aside>
+<!-- ================= AUTH SCREEN ================= -->
+<div id="authScreen" class="fixed inset-0 z-[100] auth-bg overflow-y-auto hidden">
+  <div class="blob w-72 h-72 bg-indigo-500 -top-10 -left-10"></div>
+  <div class="blob w-80 h-80 bg-fuchsia-500 bottom-0 right-0" style="animation-delay:-4s"></div>
+  <div class="relative min-h-full flex items-center justify-center p-4">
+    <div class="w-full max-w-5xl grid lg:grid-cols-2 gap-8 items-center">
 
-<main class="flex-1 flex flex-col h-full w-full overflow-hidden">
-  <header class="h-16 bg-white border-b flex items-center px-4 lg:hidden">
-    <button onclick="openSidebar()" class="text-slate-500 mr-3"><i class="fa-solid fa-bars text-xl"></i></button>
-    <span class="font-semibold">TeleStore</span>
-  </header>
-  <div class="flex-1 overflow-y-auto p-4 md:p-8">
-
-    <div id="view-files" class="view-section active max-w-4xl mx-auto">
-      <h1 class="text-2xl font-bold">My files</h1>
-      <p class="text-slate-500 text-sm mt-1 mb-6" id="storage-summary">0 files · 0 MB stored</p>
-      <div class="inline-flex items-center px-4 py-2 bg-white border rounded-full text-sm text-slate-600 mb-6"><i class="fa-solid fa-server text-indigo-500 mr-2"></i> Chunked uploads · 4 MB parts</div>
-
-      <div class="border-2 border-dashed border-slate-300 bg-slate-50/50 rounded-2xl p-8 text-center hover:border-indigo-400 mb-6 relative">
-        <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-        <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-cloud-arrow-up text-xl"></i></div>
-        <h3 class="font-medium mb-1">Drop files here or click to browse</h3>
-        <p class="text-sm text-slate-500">Max file size 2048 MB · 4 MB chunks</p>
-        <div id="uploadProgress" class="hidden mt-6 text-left border-t pt-4">
-          <div class="flex justify-between text-sm font-medium mb-2"><span id="uploadStatus">Uploading...</span><span id="uploadPercent" class="text-indigo-600 font-bold">0%</span></div>
-          <div class="w-full bg-slate-200 rounded-full h-2.5"><div id="progressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all" style="width:0%"></div></div>
+      <div class="hidden lg:block text-white pr-6">
+        <div class="w-14 h-14 rounded-2xl btn-grad flex items-center justify-center text-2xl mb-6"><i class="fa-solid fa-paper-plane"></i></div>
+        <h1 class="text-5xl font-extrabold leading-tight mb-4">TeleStore<br><span class="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 to-fuchsia-300">Cloud</span></h1>
+        <p class="text-white/70 text-lg mb-8">Apni files Telegram me store karo, share karo ek permanent link se. Link kabhi expire nahi hota.</p>
+        <div class="space-y-3 text-white/80 text-sm">
+          <div class="flex items-center gap-3"><i class="fa-solid fa-infinity text-indigo-300 w-5"></i> Permanent links - never expire</div>
+          <div class="flex items-center gap-3"><i class="fa-solid fa-lock text-indigo-300 w-5"></i> Sirf owner apni file delete kar sakta hai</div>
+          <div class="flex items-center gap-3"><i class="fa-solid fa-bolt text-indigo-300 w-5"></i> Chunked upload up to 2 GB</div>
         </div>
       </div>
 
-      <div class="bg-white border rounded-xl overflow-hidden shadow-sm"><div id="fileList" class="divide-y divide-slate-100"><div class="p-8 text-center text-slate-500 text-sm">Loading files...</div></div></div>
-    </div>
+      <div class="glass rounded-3xl p-6 sm:p-8 text-white shadow-2xl">
+        <div class="lg:hidden flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-xl btn-grad flex items-center justify-center"><i class="fa-solid fa-paper-plane"></i></div>
+          <span class="text-xl font-bold">TeleStore Cloud</span>
+        </div>
+        <div class="flex p-1 bg-white/10 rounded-xl mb-6">
+          <button id="tabLogin" onclick="setAuthMode('login')" class="flex-1 py-2.5 rounded-lg text-sm font-semibold tab-on">Login</button>
+          <button id="tabRegister" onclick="setAuthMode('register')" class="flex-1 py-2.5 rounded-lg text-sm font-semibold text-white/70">Register</button>
+        </div>
 
-    <div id="view-telegram" class="view-section max-w-2xl mx-auto">
-      <h1 class="text-2xl font-bold mb-6"><i class="fa-regular fa-paper-plane text-indigo-500"></i> Telegram storage</h1>
-      <div id="connectedCard" class="bg-white border rounded-2xl p-6 mb-6 hidden">
-        <h3 class="text-lg font-semibold mb-3">Status: <span class="bg-emerald-100 text-emerald-700 text-xs px-2 py-1 rounded-full">Active</span></h3>
-        <p class="text-sm text-slate-600">Bot: <span id="dispBotUsername" class="font-mono bg-slate-100 px-1 rounded"></span></p>
-        <button onclick="disconnectBot()" class="px-4 py-2 mt-4 bg-red-50 text-red-600 rounded-lg text-sm font-medium"><i class="fa-regular fa-trash-can mr-1"></i> Disconnect</button>
-      </div>
-      <div id="connectFormCard" class="bg-white border rounded-2xl p-6">
-        <h2 class="text-lg font-semibold mb-4">Connect storage</h2>
-        <label class="block text-sm font-medium mb-1">Bot token</label>
-        <input id="botTokenInput" placeholder="123456789:AA..." class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-4">
-        <label class="block text-sm font-medium mb-1">Channel ID</label>
-        <input id="channelIdInput" placeholder="-1001234567890" class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-6">
-        <button onclick="verifyAndConnect()" id="connectBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-lg"><i class="fa-solid fa-shield-halved"></i> Verify & connect</button>
-      </div>
-    </div>
+        <h2 id="authTitle" class="text-2xl font-bold mb-1">Welcome back</h2>
+        <p id="authSub" class="text-white/60 text-sm mb-5">Apne account me login karo</p>
 
-    <div id="view-dashboard" class="view-section max-w-4xl mx-auto">
-      <h1 class="text-2xl font-bold mb-6">Dashboard</h1>
-      <div class="grid grid-cols-2 gap-4">
-        <div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Total files</p><p id="dashFiles" class="text-3xl font-bold text-indigo-600">0</p></div>
-        <div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Storage used</p><p id="dashSize" class="text-3xl font-bold text-indigo-600">0 MB</p></div>
+        <button onclick="googleAuth()" id="googleBtn" class="w-full bg-white text-slate-800 font-semibold py-3 rounded-xl flex items-center justify-center gap-3 hover:bg-slate-100 transition mb-4">
+          <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+          Continue with Google
+        </button>
+        <div class="flex items-center gap-3 text-white/40 text-xs mb-4"><div class="flex-1 h-px bg-white/15"></div>ya email se<div class="flex-1 h-px bg-white/15"></div></div>
+
+        <div class="space-y-3">
+          <div class="relative"><i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-white/50"></i>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="Gmail / Email" class="auth-input"></div>
+          <div class="relative"><i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-white/50"></i>
+            <input id="authPass" type="password" autocomplete="current-password" placeholder="Password" class="auth-input pr-11">
+            <button type="button" onclick="togglePass('authPass',this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/50"><i class="fa-regular fa-eye"></i></button></div>
+          <div id="confirmWrap" class="relative hidden"><i class="fa-solid fa-key absolute left-4 top-1/2 -translate-y-1/2 text-white/50"></i>
+            <input id="authPass2" type="password" autocomplete="new-password" placeholder="Re-enter Password" class="auth-input pr-11">
+            <button type="button" onclick="togglePass('authPass2',this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/50"><i class="fa-regular fa-eye"></i></button></div>
+        </div>
+
+        <p id="authMsg" class="text-sm mt-3 hidden rounded-lg px-3 py-2"></p>
+        <div class="text-right mt-2" id="forgotWrap"><button onclick="forgotPassword()" class="text-xs text-indigo-300 hover:text-white">Password bhool gaye?</button></div>
+
+        <button id="authSubmit" onclick="emailAuth()" class="btn-grad w-full py-3 rounded-xl font-semibold mt-4"><span id="authSubmitText">Login</span></button>
+        <p class="text-center text-xs text-white/50 mt-4"><span id="authSwitchText">Account nahi hai?</span> <button id="authSwitchBtn" onclick="setAuthMode('register')" class="text-indigo-300 font-semibold hover:text-white">Register karo</button></p>
+
+        <div id="adAuth" class="ad-box mt-5"></div>
       </div>
     </div>
   </div>
-</main>
+</div>
 
-<div id="shareModal" class="fixed inset-0 bg-slate-900/40 z-[90] hidden items-center justify-center p-4">
+<!-- ================= APP ================= -->
+<div id="appShell" class="flex h-screen overflow-hidden hidden">
+  <div id="mobileOverlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden" onclick="closeSidebar()"></div>
+
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-30 -translate-x-full lg:translate-x-0 transition-transform flex flex-col">
+    <div class="h-16 flex items-center px-6 border-b border-slate-100">
+      <div class="w-9 h-9 rounded-xl btn-grad flex items-center justify-center text-white mr-3"><i class="fa-solid fa-paper-plane"></i></div>
+      <span class="font-bold text-lg">TeleStore <span class="text-slate-400 font-normal">Cloud</span></span>
+    </div>
+    <div class="flex-1 py-4 px-3 space-y-1">
+      <p class="px-3 text-xs font-semibold text-slate-400 uppercase mb-2">Storage</p>
+      <a href="#" onclick="switchView('dashboard');return false" id="nav-dashboard" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-xl hover:bg-slate-50"><i class="fa-solid fa-border-all w-6 text-slate-400"></i> Dashboard</a>
+      <a href="#" onclick="switchView('files');return false" id="nav-files" class="flex items-center px-3 py-2.5 text-sm rounded-xl sidebar-active"><i class="fa-regular fa-folder-open w-6 text-indigo-600"></i> My files</a>
+      <a href="#" onclick="switchView('telegram');return false" id="nav-telegram" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-xl hover:bg-slate-50"><i class="fa-regular fa-paper-plane w-6 text-slate-400"></i> Telegram</a>
+    </div>
+    <div class="p-4 border-t border-slate-100">
+      <div class="flex items-center bg-slate-50 p-2 rounded-xl">
+        <div id="userAvatar" class="w-9 h-9 rounded-full btn-grad text-white flex items-center justify-center font-bold mr-3 bg-cover bg-center shrink-0">U</div>
+        <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate" id="userName">User</p><p class="text-xs text-slate-500 truncate" id="connLabel">Not connected</p></div>
+        <button onclick="logout()" title="Logout" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-solid fa-right-from-bracket"></i></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="flex-1 flex flex-col h-full w-full overflow-hidden">
+    <header class="h-16 bg-white border-b flex items-center px-4 lg:hidden">
+      <button onclick="openSidebar()" class="text-slate-500 mr-3"><i class="fa-solid fa-bars text-xl"></i></button>
+      <span class="font-semibold">TeleStore</span>
+    </header>
+    <div class="flex-1 overflow-y-auto p-4 md:p-8">
+
+      <div id="view-files" class="view-section active max-w-4xl mx-auto">
+        <h1 class="text-2xl font-bold">My files</h1>
+        <p class="text-slate-500 text-sm mt-1 mb-6" id="storage-summary">0 files · 0 MB stored</p>
+        <div class="inline-flex items-center px-4 py-2 bg-white border rounded-full text-sm text-slate-600 mb-6"><i class="fa-solid fa-server text-indigo-500 mr-2"></i> Chunked uploads · 4 MB parts</div>
+
+        <div class="border-2 border-dashed border-indigo-200 bg-white rounded-2xl p-8 text-center hover:border-indigo-400 mb-6 relative transition">
+          <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+          <div class="w-14 h-14 btn-grad text-white rounded-2xl flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-cloud-arrow-up text-xl"></i></div>
+          <h3 class="font-semibold mb-1">Drop files here or click to browse</h3>
+          <p class="text-sm text-slate-500">Max file size 2048 MB · 4 MB chunks</p>
+          <div id="uploadProgress" class="hidden mt-6 text-left border-t pt-4">
+            <div class="flex justify-between text-sm font-medium mb-2"><span id="uploadStatus">Uploading...</span><span id="uploadPercent" class="text-indigo-600 font-bold">0%</span></div>
+            <div class="w-full bg-slate-200 rounded-full h-2.5"><div id="progressBar" class="btn-grad h-2.5 rounded-full transition-all" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div class="bg-white border rounded-2xl overflow-hidden shadow-sm"><div id="fileList" class="divide-y divide-slate-100"><div class="p-8 text-center text-slate-500 text-sm">Loading files...</div></div></div>
+        <div id="adFiles" class="ad-box mt-6"></div>
+      </div>
+
+      <div id="view-telegram" class="view-section max-w-2xl mx-auto">
+        <h1 class="text-2xl font-bold mb-6"><i class="fa-regular fa-paper-plane text-indigo-500"></i> Telegram storage</h1>
+        <div id="connectedCard" class="bg-white border rounded-2xl p-6 mb-6 hidden shadow-sm">
+          <h3 class="text-lg font-semibold mb-3">Status: <span class="bg-emerald-100 text-emerald-700 text-xs px-2 py-1 rounded-full">Active</span></h3>
+          <p class="text-sm text-slate-600">Bot: <span id="dispBotUsername" class="font-mono bg-slate-100 px-1 rounded"></span></p>
+          <button onclick="disconnectBot()" class="px-4 py-2 mt-4 bg-red-50 text-red-600 rounded-lg text-sm font-medium"><i class="fa-regular fa-trash-can mr-1"></i> Disconnect</button>
+        </div>
+        <div id="connectFormCard" class="bg-white border rounded-2xl p-6 shadow-sm">
+          <h2 class="text-lg font-semibold mb-4">Connect storage</h2>
+          <label class="block text-sm font-medium mb-1">Bot token</label>
+          <input id="botTokenInput" placeholder="123456789:AA..." class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-4">
+          <label class="block text-sm font-medium mb-1">Channel ID</label>
+          <input id="channelIdInput" placeholder="-1001234567890" class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-6">
+          <button onclick="verifyAndConnect()" id="connectBtn" class="w-full btn-grad text-white font-medium py-3 rounded-lg"><i class="fa-solid fa-shield-halved"></i> Verify & connect</button>
+        </div>
+      </div>
+
+      <div id="view-dashboard" class="view-section max-w-4xl mx-auto">
+        <h1 class="text-2xl font-bold">Dashboard</h1>
+        <p class="text-slate-500 text-sm mt-1 mb-6" id="dashHello">Welcome</p>
+        <div class="grid sm:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white border rounded-2xl p-5 card-hover"><div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3"><i class="fa-regular fa-file"></i></div><p class="text-2xl font-bold" id="dashFiles">0</p><p class="text-xs text-slate-500">Total files</p></div>
+          <div class="bg-white border rounded-2xl p-5 card-hover"><div class="w-10 h-10 rounded-xl bg-fuchsia-50 text-fuchsia-600 flex items-center justify-center mb-3"><i class="fa-solid fa-database"></i></div><p class="text-2xl font-bold" id="dashSize">0 MB</p><p class="text-xs text-slate-500">Storage used</p></div>
+          <div class="bg-white border rounded-2xl p-5 card-hover"><div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3"><i class="fa-regular fa-paper-plane"></i></div><p class="text-2xl font-bold" id="dashConn">-</p><p class="text-xs text-slate-500">Telegram</p></div>
+        </div>
+        <div class="bg-white border rounded-2xl p-5 shadow-sm">
+          <h3 class="font-semibold mb-3">Recent uploads</h3>
+          <div id="dashRecent" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+        <div id="adDash" class="ad-box mt-6"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Share modal -->
+<div id="shareModal" class="fixed inset-0 bg-slate-900/50 z-[150] hidden items-center justify-center p-4">
   <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
     <div class="flex justify-between items-center mb-2"><h3 class="text-xl font-bold">Share Link</h3><button onclick="closeShareModal()"><i class="fa-solid fa-xmark text-slate-400"></i></button></div>
-    <p class="text-sm text-slate-500 mb-4">Anyone with the link can open the file directly. Link kabhi expire nahi hota, jab tak tum file delete na karo.</p>
+    <p class="text-sm text-slate-500 mb-4">Anyone with the link can open or download the file. Link kabhi expire nahi hota - sirf aap delete karoge tab band hoga.</p>
     <div class="flex items-center bg-slate-50 border rounded-lg px-4 py-3 mb-4">
       <input id="generatedLinkInput" readonly class="bg-transparent w-full text-sm outline-none">
       <button onclick="copyLink()" class="text-slate-500 hover:text-indigo-600 ml-2"><i class="fa-regular fa-copy text-lg"></i></button>
     </div>
-    <button onclick="closeShareModal()" class="w-full bg-indigo-600 text-white font-medium py-3 rounded-lg">Done</button>
+    <button onclick="closeShareModal()" class="w-full btn-grad text-white font-medium py-3 rounded-lg">Done</button>
   </div>
 </div>
 
 <script>
+// ============ CONFIG ============
 const firebaseConfig = {
   apiKey: "AIzaSyCmF0sHo-QXjzbNxGfDfrUC8b85sn2Rj3w",
   authDomain: "apks-5c4b8.firebaseapp.com",
@@ -131,78 +215,181 @@ const firebaseConfig = {
   messagingSenderId: "660483154370",
   appId: "1:660483154370:web:5cc91199bfa2e3d133765b"
 };
-// Public key: isse bot token encrypt hota hai. Private key sirf Vercel mein hai.
-const PUBLIC_JWK = {"kty":"RSA","n":"xi9KmCmXcckRUY4gG-UHK9e2xtobhXgquM2ptc8I620CEP92mreEg-5sIufwPBmpWIYmcD3CTrXYGJe0KMhu71iugwsIPv2oRickWkqxOLy4imsI5uUFngtzUAe7RD3Qkwwv0HDNRpem-Vuaj0buc84HQP4l2IBs3apeAX6qlt83JB69Y2ejaOxM9wM9ISC0Z2hhHllrzFE2BZ_87yNu9KOpxK7HjaLmZmXNLnoxh3Em7HtXrztFDxProBYD45amqdazjxcwb0leCNGNHu3W2S88uDlsUdIHBpKi_Pleqf04Bg3WrGHQjW3VQqmbhmRs-zW5zWefVH0GXmcZILNqZQ","e":"AQAB","alg":"RSA-OAEP-256","ext":true};
+// ---- GOOGLE ADS (AdSense) ---- apni ID aur ad-slot ID yahan daalo
+const ADS = {
+  client: "ca-pub-XXXXXXXXXXXXXXXX",
+  slotAuth: "0000000000",   // login/register page
+  slotFiles: "0000000000",  // My files page
+  slotDash: "0000000000"    // Dashboard
+};
 
-let db, auth;
-try { firebase.initializeApp(firebaseConfig); db = firebase.database(); auth = firebase.auth(); } catch (e) { console.error(e); }
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
 
-let currentUser = null, filesRef = null;
-let botToken = "", channelId = "", botUsername = "";
-const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB
-const MAX_SIZE = 2048 * 1024 * 1024;
 const $ = id => document.getElementById(id);
+const CHUNK_SIZE = 4 * 1024 * 1024;
+const MAX_SIZE = 2048 * 1024 * 1024;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function showToast(msg){ $('errorToastMsg').textContent = msg; $('errorToast').classList.remove('hidden'); $('errorToast').classList.add('flex'); setTimeout(hideToast, 7000); }
-function hideToast(){ $('errorToast').classList.add('hidden'); $('errorToast').classList.remove('flex'); }
+let user = null, botToken = "", channelId = "", botUsername = "";
+let filesCache = {}, unsubs = [];
 
+// ============ UI helpers ============
+function showToast(msg){ $('errorToastMsg').textContent = msg; $('errorToast').classList.remove('hidden'); $('errorToast').classList.add('flex'); setTimeout(hideToast, 6000); }
+function hideToast(){ $('errorToast').classList.add('hidden'); $('errorToast').classList.remove('flex'); }
 function openSidebar(){ $('sidebar').classList.remove('-translate-x-full'); $('mobileOverlay').classList.remove('hidden'); }
 function closeSidebar(){ $('sidebar').classList.add('-translate-x-full'); $('mobileOverlay').classList.add('hidden'); }
 function switchView(v){
   document.querySelectorAll('.view-section').forEach(e => e.classList.remove('active'));
   $('view-' + v).classList.add('active');
-  document.querySelectorAll('aside a').forEach(a => { a.classList.remove('sidebar-active'); a.querySelector('i').className = a.querySelector('i').className.replace('text-indigo-600','text-slate-400'); });
-  const n = $('nav-' + v); n.classList.add('sidebar-active'); n.querySelector('i').className = n.querySelector('i').className.replace('text-slate-400','text-indigo-600');
+  document.querySelectorAll('aside a').forEach(a => { a.classList.remove('sidebar-active'); const i = a.querySelector('i'); i.className = i.className.replace('text-indigo-600','text-slate-400'); });
+  const n = $('nav-' + v); n.classList.add('sidebar-active'); const ni = n.querySelector('i'); ni.className = ni.className.replace('text-slate-400','text-indigo-600');
   if (innerWidth < 1024) closeSidebar();
 }
-
-// ---------- Encrypt bot token (RSA-OAEP) ----------
-async function encryptToken(token){
-  const key = await crypto.subtle.importKey('jwk', PUBLIC_JWK, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
-  const buf = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(token));
-  let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b));
-  return btoa(s);
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtSize(b){ b = b || 0; return b > 1073741824 ? (b/1073741824).toFixed(2)+' GB' : b > 1048576 ? (b/1048576).toFixed(1)+' MB' : (b/1024).toFixed(1)+' KB'; }
+function fileIcon(name){
+  const e = (name.split('.').pop() || '').toLowerCase();
+  if (['mp4','mkv','webm','mov'].includes(e)) return 'fa-regular fa-file-video';
+  if (['mp3','wav'].includes(e)) return 'fa-regular fa-file-audio';
+  if (['jpg','jpeg','png','gif','webp'].includes(e)) return 'fa-regular fa-file-image';
+  if (['zip','rar','7z'].includes(e)) return 'fa-regular fa-file-zipper';
+  if (e === 'pdf') return 'fa-regular fa-file-pdf';
+  if (e === 'apk') return 'fa-brands fa-android';
+  return 'fa-regular fa-file';
 }
 
-// ---------- Login ----------
-async function googleLogin(){
-  const provider = new firebase.auth.GoogleAuthProvider();
-  try { await auth.signInWithPopup(provider); }
+// ============ Google Ads ============
+function renderAd(containerId, slot){
+  const box = $(containerId);
+  if (!box || box.dataset.done) return;
+  if (!ADS.client || ADS.client.includes('XXXX')) return; // ID daalne tak ad nahi dikhega
+  box.dataset.done = '1';
+  box.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${ADS.client}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  try { (adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { console.warn('ad', e); }
+}
+
+// ============ AUTH ============
+let authMode = 'login';
+function setAuthMode(m){
+  authMode = m; const reg = m === 'register';
+  $('tabLogin').className = 'flex-1 py-2.5 rounded-lg text-sm font-semibold ' + (reg ? 'text-white/70' : 'tab-on');
+  $('tabRegister').className = 'flex-1 py-2.5 rounded-lg text-sm font-semibold ' + (reg ? 'tab-on' : 'text-white/70');
+  $('confirmWrap').classList.toggle('hidden', !reg);
+  $('forgotWrap').classList.toggle('hidden', reg);
+  $('authTitle').textContent = reg ? 'Create account' : 'Welcome back';
+  $('authSub').textContent = reg ? 'Email aur password se naya account banao' : 'Apne account me login karo';
+  $('authSubmitText').textContent = reg ? 'Register' : 'Login';
+  $('authSwitchText').textContent = reg ? 'Pehle se account hai?' : 'Account nahi hai?';
+  $('authSwitchBtn').textContent = reg ? 'Login karo' : 'Register karo';
+  $('authSwitchBtn').setAttribute('onclick', `setAuthMode('${reg ? 'login' : 'register'}')`);
+  $('authPass').autocomplete = reg ? 'new-password' : 'current-password';
+  authMsg('');
+}
+function authMsg(text, ok){
+  const el = $('authMsg');
+  if (!text) { el.classList.add('hidden'); return; }
+  el.textContent = text; el.classList.remove('hidden');
+  el.className = 'text-sm mt-3 rounded-lg px-3 py-2 ' + (ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-red-500/20 text-red-200');
+}
+function togglePass(id, btn){
+  const i = $(id); const show = i.type === 'password'; i.type = show ? 'text' : 'password';
+  btn.innerHTML = `<i class="fa-regular ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+}
+function authErr(e){
+  const m = {
+    'auth/invalid-email':'Email sahi nahi hai',
+    'auth/user-not-found':'Ye email registered nahi hai',
+    'auth/wrong-password':'Password galat hai',
+    'auth/invalid-credential':'Email ya password galat hai',
+    'auth/invalid-login-credentials':'Email ya password galat hai',
+    'auth/email-already-in-use':'Ye email pehle se registered hai - Login karo',
+    'auth/weak-password':'Password kam se kam 6 characters ka rakho',
+    'auth/too-many-requests':'Bahut zyada try ho gaye, thodi der baad try karo',
+    'auth/network-request-failed':'Internet check karo',
+    'auth/popup-closed-by-user':'Google window band ho gayi',
+    'auth/cancelled-popup-request':'Google login cancel ho gaya',
+    'auth/unauthorized-domain':'Ye domain Firebase > Authentication > Settings > Authorized domains me add karo',
+    'auth/operation-not-allowed':'Firebase Console me ye sign-in method enable karo'
+  };
+  return m[e.code] || e.message || 'Kuch galat ho gaya';
+}
+async function emailAuth(){
+  const email = $('authEmail').value.trim(), pass = $('authPass').value, pass2 = $('authPass2').value;
+  if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg('Sahi email daalo');
+  if (!pass) return authMsg('Password daalo');
+  if (authMode === 'register') {
+    if (pass.length < 6) return authMsg('Password kam se kam 6 characters ka rakho');
+    if (pass !== pass2) return authMsg('Dono password match nahi karte');
+  }
+  const btn = $('authSubmit'); btn.disabled = true; $('authSubmitText').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  try {
+    if (authMode === 'register') await auth.createUserWithEmailAndPassword(email, pass);
+    else await auth.signInWithEmailAndPassword(email, pass);
+  } catch (e) { authMsg(authErr(e)); }
+  btn.disabled = false; $('authSubmitText').textContent = authMode === 'register' ? 'Register' : 'Login';
+}
+async function googleAuth(){
+  const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  try { await auth.signInWithPopup(p); }
   catch (e) {
-    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(provider);
-    if (e.code === 'auth/unauthorized-domain') return showToast('Firebase > Authentication > Settings > Authorized domains mein apni Vercel site add karo');
-    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') showToast('Login failed: ' + e.message);
+    if (e.code === 'auth/popup-blocked') return auth.signInWithRedirect(p);
+    authMsg(authErr(e));
   }
 }
-function logout(){ auth.signOut(); }
+async function forgotPassword(){
+  const email = $('authEmail').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg('Pehle upar apna email daalo');
+  try { await auth.sendPasswordResetEmail(email); authMsg('Password reset link email par bhej diya', true); }
+  catch (e) { authMsg(authErr(e)); }
+}
+function logout(){ if (confirm('Logout karna hai?')) auth.signOut(); }
+['authEmail','authPass','authPass2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') emailAuth(); }));
 
-if (auth) auth.onAuthStateChanged(user => {
-  currentUser = user;
-  if (filesRef) { filesRef.off(); filesRef = null; }
-  if (!user) {
-    $('loginScreen').classList.remove('hidden');
-    botToken = channelId = botUsername = '';
-    $('fileList').innerHTML = '';
+auth.getRedirectResult().catch(e => authMsg(authErr(e)));
+auth.onAuthStateChanged(u => {
+  user = u; $('splash').classList.add('hidden');
+  unsubs.forEach(f => f()); unsubs = [];
+  if (!u) {
+    filesCache = {}; botToken = channelId = botUsername = '';
+    $('appShell').classList.add('hidden'); $('authScreen').classList.remove('hidden');
+    renderAd('adAuth', ADS.slotAuth);
     return;
   }
-  $('loginScreen').classList.add('hidden');
-  $('userName').textContent = user.displayName || user.email;
-  $('userInitial').textContent = (user.displayName || user.email || 'F')[0].toUpperCase();
-  if (user.photoURL) { $('userPhoto').src = user.photoURL; $('userPhoto').classList.remove('hidden'); $('userInitial').classList.add('hidden'); }
-  botToken = localStorage.getItem('tg_token_' + user.uid) || '';
-  channelId = localStorage.getItem('tg_channel_' + user.uid) || '';
-  botUsername = localStorage.getItem('tg_username_' + user.uid) || '';
-  renderConn(); loadFiles();
+  $('authScreen').classList.add('hidden'); $('appShell').classList.remove('hidden');
+  const name = u.displayName || u.email.split('@')[0];
+  $('userName').textContent = name; $('dashHello').textContent = `Welcome, ${name}`;
+  const av = $('userAvatar');
+  if (u.photoURL) { av.style.backgroundImage = `url(${u.photoURL})`; av.textContent = ''; }
+  else { av.style.backgroundImage = ''; av.textContent = name[0].toUpperCase(); }
+  startData();
+  renderAd('adFiles', ADS.slotFiles); renderAd('adDash', ADS.slotDash);
 });
 
-// ---------- Telegram connect ----------
+// ============ DATA (per-user) ============
+function startData(){
+  const tgRef = db.ref(`users/${user.uid}/tg`);
+  const tgCb = tgRef.on('value', s => {
+    const v = s.val() || {};
+    botToken = v.token || ''; channelId = v.channel || ''; botUsername = v.username || '';
+    renderConn();
+  }, e => showToast('Firebase error: ' + e.message));
+  unsubs.push(() => tgRef.off('value', tgCb));
+
+  const fRef = db.ref(`users/${user.uid}/files`);
+  const fCb = fRef.on('value', s => { filesCache = s.val() || {}; renderFiles(); }, e => showToast('Firebase error: ' + e.message));
+  unsubs.push(() => fRef.off('value', fCb));
+}
+
+// ============ Telegram connect ============
 function renderConn(){
   const ok = botToken && channelId;
   $('connectedCard').classList.toggle('hidden', !ok);
   $('connectFormCard').classList.toggle('hidden', !!ok);
   $('dispBotUsername').textContent = '@' + botUsername;
   $('connLabel').textContent = ok ? 'Connected' : 'Not connected';
+  $('dashConn').textContent = ok ? 'Connected' : 'Not connected';
 }
 async function verifyAndConnect(){
   const token = $('botTokenInput').value.trim(), channel = $('channelIdInput').value.trim();
@@ -213,21 +400,15 @@ async function verifyAndConnect(){
     if (!me.ok) throw new Error('Invalid Bot Token');
     const chat = await (await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${encodeURIComponent(channel)}`)).json();
     if (!chat.ok) throw new Error('Channel ID galat hai ya bot admin nahi hai');
-    botToken = token; channelId = channel; botUsername = me.result.username;
-    const u = currentUser.uid;
-    localStorage.setItem('tg_token_' + u, token); localStorage.setItem('tg_channel_' + u, channel); localStorage.setItem('tg_username_' + u, botUsername);
+    await db.ref(`users/${user.uid}/tg`).set({ token, channel, username: me.result.username });
     $('botTokenInput').value = ''; $('channelIdInput').value = '';
-    renderConn(); switchView('files');
+    switchView('files');
   } catch (e) { showToast(e.message); }
   btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify & connect';
 }
-function disconnectBot(){
-  const u = currentUser.uid;
-  ['tg_token_','tg_channel_','tg_username_'].forEach(k => localStorage.removeItem(k + u));
-  botToken = channelId = botUsername = ''; renderConn();
-}
+function disconnectBot(){ db.ref(`users/${user.uid}/tg`).remove().catch(e => showToast(e.message)); }
 
-// ---------- Upload ----------
+// ============ Upload ============
 function uploadChunk(blob, name, onProgress){
   return new Promise((resolve, reject) => {
     const fd = new FormData();
@@ -237,10 +418,11 @@ function uploadChunk(blob, name, onProgress){
     xhr.open('POST', `https://api.telegram.org/bot${botToken}/sendDocument`);
     xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded);
     xhr.onload = () => {
-      let r;
-      try { r = JSON.parse(xhr.responseText); } catch (e) { return reject(new Error('Bad response from Telegram')); }
-      if (!r.ok) { const err = new Error(r.description || 'Telegram error'); err.retryAfter = r.parameters && r.parameters.retry_after; return reject(err); }
-      resolve(r.result.document.file_id);
+      try {
+        const r = JSON.parse(xhr.responseText);
+        if (!r.ok) return reject(new Error(r.description || 'Telegram error'));
+        resolve(r.result.document.file_id);
+      } catch (e) { reject(new Error('Bad response from Telegram')); }
     };
     xhr.onerror = () => reject(new Error('Network error'));
     xhr.send(fd);
@@ -250,11 +432,10 @@ function uploadChunk(blob, name, onProgress){
 $('fileInput').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
-  if (!currentUser) return showToast('Pehle login karo');
   if (!botToken || !channelId) { showToast('Pehle Telegram connect karo'); return switchView('telegram'); }
   if (file.size > MAX_SIZE) return showToast('Max file size 2048 MB hai');
 
-  const total = Math.max(1, Math.ceil(file.size / CHUNK_SIZE)), chunkIds = [];
+  const total = Math.ceil(file.size / CHUNK_SIZE), chunkIds = [];
   $('uploadProgress').classList.remove('hidden');
   try {
     for (let i = 0; i < total; i++) {
@@ -270,43 +451,54 @@ $('fileInput').addEventListener('change', async e => {
       let id, tries = 0;
       while (true) {
         try { id = await uploadChunk(blob, `${file.name}.part${i + 1}`, setP); break; }
-        catch (err) {
-          if (++tries >= 5) throw err;
-          await sleep(err.retryAfter ? (err.retryAfter + 1) * 1000 : 3000);
-        }
+        catch (err) { if (++tries >= 3) throw err; await sleep(3000); }
       }
       chunkIds.push(id);
       if (i < total - 1) await sleep(2000);
     }
-    const key = db.ref('files').push().key;
-    const rec = {
-      fileName: file.name, fileSize: file.size, fileType: file.type || '', totalChunks: total,
-      chunkSize: CHUNK_SIZE, chunkIds, encToken: await encryptToken(botToken),
-      ownerUid: currentUser.uid, uploadedAt: Date.now()
-    };
-    await db.ref().update({ ['files/' + key]: rec, ['shared/' + key]: rec });
+    const key = db.ref('files').push().key, now = Date.now();
+    const base = { fileName: file.name, fileSize: file.size, fileType: file.type || '', totalChunks: total, chunkIds, uploadedAt: now, ownerUid: user.uid };
+    // public (link ke liye, list nahi ho sakti) + private (sirf owner ki list)
+    await db.ref().update({
+      [`files/${key}`]: { ...base, botToken },
+      [`users/${user.uid}/files/${key}`]: base
+    });
     $('uploadStatus').textContent = 'Upload complete';
   } catch (err) { showToast('Upload failed: ' + err.message); }
   setTimeout(() => { $('uploadProgress').classList.add('hidden'); $('progressBar').style.width = '0%'; }, 2000);
 });
 
-// ---------- File list (sirf apni files) ----------
-function fmtSize(b){ return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB'; }
-function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function loadFiles(){
-  if (!db || !currentUser) return;
-  filesRef = db.ref('files').orderByChild('ownerUid').equalTo(currentUser.uid);
-  filesRef.on('value', snap => {
-    const data = snap.val() || {}, ids = Object.keys(data).sort((a, b) => data[b].uploadedAt - data[a].uploadedAt);
-    const totalBytes = ids.reduce((s, id) => s + (data[id].fileSize || 0), 0);
-    const mb = (totalBytes / 1048576).toFixed(1);
-    $('storage-summary').textContent = `${ids.length} files · ${mb} MB stored`;
-    $('dashFiles').textContent = ids.length; $('dashSize').textContent = mb + ' MB';
-    $('fileList').innerHTML = ids.length ? ids.map(id => { const f = data[id]; return `
-      <div class="flex items-center p-4 gap-3">
-        <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-regular fa-file"></i></div>
-        <div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${esc(f.fileName)}</p>
-          <p class="text-xs text-slate-500">${fmtSize(f.fileSize)} · ${new Date(f.uploadedAt).toLocaleDateString()}</p></div>
-        <button onclick="openShareModal('${id}')" class="text-slate-400 hover:text-indigo-600 p-2"><i class="fa-solid fa-share-nodes"></i></button>
-        <button onclick="deleteFile('${id}')" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-regular fa-trash-can"></i></button>
-      </div>`; }).join('') : '<div class="p-8 text-cent
+// ============ File list ============
+function renderFiles(){
+  const ids = Object.keys(filesCache).sort((a, b) => filesCache[b].uploadedAt - filesCache[a].uploadedAt);
+  const totalBytes = ids.reduce((s, id) => s + (filesCache[id].fileSize || 0), 0);
+  $('storage-summary').textContent = `${ids.length} files · ${(totalBytes / 1048576).toFixed(1)} MB stored`;
+  $('dashFiles').textContent = ids.length; $('dashSize').textContent = fmtSize(totalBytes);
+  $('fileList').innerHTML = ids.length ? ids.map(id => { const f = filesCache[id]; return `
+    <div class="flex items-center p-4 gap-3 hover:bg-slate-50 transition">
+      <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${fileIcon(f.fileName)}"></i></div>
+      <div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${esc(f.fileName)}</p>
+        <p class="text-xs text-slate-500">${fmtSize(f.fileSize)} · ${new Date(f.uploadedAt).toLocaleDateString()}</p></div>
+      <button onclick="openShareModal('${id}')" class="text-slate-400 hover:text-indigo-600 p-2"><i class="fa-solid fa-share-nodes"></i></button>
+      <button onclick="deleteFile('${id}')" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-regular fa-trash-can"></i></button>
+    </div>`; }).join('') : '<div class="p-8 text-center text-slate-500 text-sm">No files yet</div>';
+  $('dashRecent').innerHTML = ids.length ? ids.slice(0, 5).map(id => { const f = filesCache[id]; return `
+    <div class="flex items-center py-2.5 gap-3"><i class="${fileIcon(f.fileName)} text-indigo-500"></i><span class="flex-1 truncate">${esc(f.fileName)}</span><span class="text-xs text-slate-400">${fmtSize(f.fileSize)}</span></div>`; }).join('')
+    : '<p class="text-slate-400 py-2">Abhi koi upload nahi</p>';
+}
+
+// ============ Share / Delete ============
+function openShareModal(id){
+  $('generatedLinkInput').value = `${location.origin}/d/${id}`;
+  $('shareModal').classList.remove('hidden'); $('shareModal').classList.add('flex');
+}
+function closeShareModal(){ $('shareModal').classList.add('hidden'); $('shareModal').classList.remove('flex'); }
+function copyLink(){ const i = $('generatedLinkInput'); i.select(); navigator.clipboard.writeText(i.value).then(() => alert('Link copied!')); }
+function deleteFile(id){
+  const f = filesCache[id]; if (!f) return;
+  if (!confirm(`Delete "${f.fileName}"?\nIska share link bhi hamesha ke liye band ho jayega.`)) return;
+  db.ref().update({ [`files/${id}`]: null, [`users/${user.uid}/files/${id}`]: null }).catch(e => showToast(e.message));
+}
+</script>
+</body>
+</html>
