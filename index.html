@@ -7,6 +7,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
 .sidebar-active{background:#eef2ff;color:#4f46e5;font-weight:500}
@@ -14,9 +15,22 @@
 </style>
 </head>
 <body class="bg-[#f8fafc] text-slate-800 font-sans flex h-screen overflow-hidden">
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="fixed inset-0 z-[200] bg-[#f8fafc] flex items-center justify-center p-6">
+  <div class="bg-white border rounded-2xl shadow-xl p-8 w-full max-w-sm text-center">
+    <div class="w-14 h-14 rounded-xl bg-indigo-600 flex items-center justify-center text-white mx-auto mb-4 text-2xl"><i class="fa-solid fa-paper-plane"></i></div>
+    <h1 class="text-2xl font-bold mb-1">TeleStore Cloud</h1>
+    <p class="text-sm text-slate-500 mb-6">Login ya register karne ke liye Google se sign in karo</p>
+    <button onclick="googleLogin()" class="w-full flex items-center justify-center gap-3 border border-slate-300 rounded-lg py-3 font-medium hover:bg-slate-50">
+      <i class="fa-brands fa-google text-red-500"></i> Continue with Google
+    </button>
+  </div>
+</div>
+
 <div id="mobileOverlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden" onclick="closeSidebar()"></div>
 
-<div id="errorToast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[100] hidden items-center gap-3">
+<div id="errorToast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[300] hidden items-center gap-3 max-w-[90vw]">
   <i class="fa-solid fa-triangle-exclamation"></i><span id="errorToastMsg" class="text-sm">Error</span>
   <button onclick="hideToast()" class="ml-3"><i class="fa-solid fa-xmark"></i></button>
 </div>
@@ -28,14 +42,16 @@
   </div>
   <div class="flex-1 py-4 px-3 space-y-1">
     <p class="px-3 text-xs font-semibold text-slate-400 uppercase mb-2">Storage</p>
-    <a href="#" onclick="switchView('dashboard')" id="nav-dashboard" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-solid fa-border-all w-6 text-slate-400"></i> Dashboard</a>
-    <a href="#" onclick="switchView('files')" id="nav-files" class="flex items-center px-3 py-2.5 text-sm rounded-lg sidebar-active"><i class="fa-regular fa-folder-open w-6 text-indigo-600"></i> My files</a>
-    <a href="#" onclick="switchView('telegram')" id="nav-telegram" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-regular fa-paper-plane w-6 text-slate-400"></i> Telegram</a>
+    <a href="#" onclick="switchView('dashboard');return false" id="nav-dashboard" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-solid fa-border-all w-6 text-slate-400"></i> Dashboard</a>
+    <a href="#" onclick="switchView('files');return false" id="nav-files" class="flex items-center px-3 py-2.5 text-sm rounded-lg sidebar-active"><i class="fa-regular fa-folder-open w-6 text-indigo-600"></i> My files</a>
+    <a href="#" onclick="switchView('telegram');return false" id="nav-telegram" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-regular fa-paper-plane w-6 text-slate-400"></i> Telegram</a>
   </div>
   <div class="p-4 border-t border-slate-100">
     <div class="flex items-center bg-slate-50 p-2 rounded-xl">
-      <div class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold mr-3">F</div>
-      <div class="min-w-0"><p class="text-sm font-medium truncate">User Profile</p><p class="text-xs text-slate-500" id="connLabel">Not connected</p></div>
+      <img id="userPhoto" class="w-8 h-8 rounded-full mr-3 hidden" referrerpolicy="no-referrer">
+      <div id="userInitial" class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold mr-3">F</div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate" id="userName">User Profile</p><p class="text-xs text-slate-500" id="connLabel">Not connected</p></div>
+      <button onclick="logout()" title="Logout" class="text-slate-400 hover:text-red-600 ml-2"><i class="fa-solid fa-right-from-bracket"></i></button>
     </div>
   </div>
 </aside>
@@ -83,14 +99,20 @@
       </div>
     </div>
 
-    <div id="view-dashboard" class="view-section max-w-4xl mx-auto"><h1 class="text-2xl font-bold">Dashboard</h1></div>
+    <div id="view-dashboard" class="view-section max-w-4xl mx-auto">
+      <h1 class="text-2xl font-bold mb-6">Dashboard</h1>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Total files</p><p id="dashFiles" class="text-3xl font-bold text-indigo-600">0</p></div>
+        <div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Storage used</p><p id="dashSize" class="text-3xl font-bold text-indigo-600">0 MB</p></div>
+      </div>
+    </div>
   </div>
 </main>
 
 <div id="shareModal" class="fixed inset-0 bg-slate-900/40 z-[90] hidden items-center justify-center p-4">
   <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
     <div class="flex justify-between items-center mb-2"><h3 class="text-xl font-bold">Share Link</h3><button onclick="closeShareModal()"><i class="fa-solid fa-xmark text-slate-400"></i></button></div>
-    <p class="text-sm text-slate-500 mb-4">Anyone with the link can open or download the file directly.</p>
+    <p class="text-sm text-slate-500 mb-4">Anyone with the link can open the file directly. Link kabhi expire nahi hota, jab tak tum file delete na karo.</p>
     <div class="flex items-center bg-slate-50 border rounded-lg px-4 py-3 mb-4">
       <input id="generatedLinkInput" readonly class="bg-transparent w-full text-sm outline-none">
       <button onclick="copyLink()" class="text-slate-500 hover:text-indigo-600 ml-2"><i class="fa-regular fa-copy text-lg"></i></button>
@@ -109,17 +131,20 @@ const firebaseConfig = {
   messagingSenderId: "660483154370",
   appId: "1:660483154370:web:5cc91199bfa2e3d133765b"
 };
-let db;
-try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) { console.error(e); }
+// Public key: isse bot token encrypt hota hai. Private key sirf Vercel mein hai.
+const PUBLIC_JWK = {"kty":"RSA","n":"xi9KmCmXcckRUY4gG-UHK9e2xtobhXgquM2ptc8I620CEP92mreEg-5sIufwPBmpWIYmcD3CTrXYGJe0KMhu71iugwsIPv2oRickWkqxOLy4imsI5uUFngtzUAe7RD3Qkwwv0HDNRpem-Vuaj0buc84HQP4l2IBs3apeAX6qlt83JB69Y2ejaOxM9wM9ISC0Z2hhHllrzFE2BZ_87yNu9KOpxK7HjaLmZmXNLnoxh3Em7HtXrztFDxProBYD45amqdazjxcwb0leCNGNHu3W2S88uDlsUdIHBpKi_Pleqf04Bg3WrGHQjW3VQqmbhmRs-zW5zWefVH0GXmcZILNqZQ","e":"AQAB","alg":"RSA-OAEP-256","ext":true};
 
-let botToken = localStorage.getItem('tg_token') || "";
-let channelId = localStorage.getItem('tg_channel') || "";
-let botUsername = localStorage.getItem('tg_username') || "";
+let db, auth;
+try { firebase.initializeApp(firebaseConfig); db = firebase.database(); auth = firebase.auth(); } catch (e) { console.error(e); }
+
+let currentUser = null, filesRef = null;
+let botToken = "", channelId = "", botUsername = "";
 const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB
 const MAX_SIZE = 2048 * 1024 * 1024;
 const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function showToast(msg){ $('errorToastMsg').textContent = msg; $('errorToast').classList.remove('hidden'); $('errorToast').classList.add('flex'); setTimeout(hideToast, 6000); }
+function showToast(msg){ $('errorToastMsg').textContent = msg; $('errorToast').classList.remove('hidden'); $('errorToast').classList.add('flex'); setTimeout(hideToast, 7000); }
 function hideToast(){ $('errorToast').classList.add('hidden'); $('errorToast').classList.remove('flex'); }
 
 function openSidebar(){ $('sidebar').classList.remove('-translate-x-full'); $('mobileOverlay').classList.remove('hidden'); }
@@ -131,6 +156,45 @@ function switchView(v){
   const n = $('nav-' + v); n.classList.add('sidebar-active'); n.querySelector('i').className = n.querySelector('i').className.replace('text-slate-400','text-indigo-600');
   if (innerWidth < 1024) closeSidebar();
 }
+
+// ---------- Encrypt bot token (RSA-OAEP) ----------
+async function encryptToken(token){
+  const key = await crypto.subtle.importKey('jwk', PUBLIC_JWK, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  const buf = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(token));
+  let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b));
+  return btoa(s);
+}
+
+// ---------- Login ----------
+async function googleLogin(){
+  const provider = new firebase.auth.GoogleAuthProvider();
+  try { await auth.signInWithPopup(provider); }
+  catch (e) {
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(provider);
+    if (e.code === 'auth/unauthorized-domain') return showToast('Firebase > Authentication > Settings > Authorized domains mein apni Vercel site add karo');
+    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') showToast('Login failed: ' + e.message);
+  }
+}
+function logout(){ auth.signOut(); }
+
+if (auth) auth.onAuthStateChanged(user => {
+  currentUser = user;
+  if (filesRef) { filesRef.off(); filesRef = null; }
+  if (!user) {
+    $('loginScreen').classList.remove('hidden');
+    botToken = channelId = botUsername = '';
+    $('fileList').innerHTML = '';
+    return;
+  }
+  $('loginScreen').classList.add('hidden');
+  $('userName').textContent = user.displayName || user.email;
+  $('userInitial').textContent = (user.displayName || user.email || 'F')[0].toUpperCase();
+  if (user.photoURL) { $('userPhoto').src = user.photoURL; $('userPhoto').classList.remove('hidden'); $('userInitial').classList.add('hidden'); }
+  botToken = localStorage.getItem('tg_token_' + user.uid) || '';
+  channelId = localStorage.getItem('tg_channel_' + user.uid) || '';
+  botUsername = localStorage.getItem('tg_username_' + user.uid) || '';
+  renderConn(); loadFiles();
+});
 
 // ---------- Telegram connect ----------
 function renderConn(){
@@ -150,18 +214,20 @@ async function verifyAndConnect(){
     const chat = await (await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${encodeURIComponent(channel)}`)).json();
     if (!chat.ok) throw new Error('Channel ID galat hai ya bot admin nahi hai');
     botToken = token; channelId = channel; botUsername = me.result.username;
-    localStorage.setItem('tg_token', token); localStorage.setItem('tg_channel', channel); localStorage.setItem('tg_username', botUsername);
+    const u = currentUser.uid;
+    localStorage.setItem('tg_token_' + u, token); localStorage.setItem('tg_channel_' + u, channel); localStorage.setItem('tg_username_' + u, botUsername);
+    $('botTokenInput').value = ''; $('channelIdInput').value = '';
     renderConn(); switchView('files');
   } catch (e) { showToast(e.message); }
   btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify & connect';
 }
 function disconnectBot(){
-  ['tg_token','tg_channel','tg_username'].forEach(k => localStorage.removeItem(k));
+  const u = currentUser.uid;
+  ['tg_token_','tg_channel_','tg_username_'].forEach(k => localStorage.removeItem(k + u));
   botToken = channelId = botUsername = ''; renderConn();
 }
 
 // ---------- Upload ----------
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 function uploadChunk(blob, name, onProgress){
   return new Promise((resolve, reject) => {
     const fd = new FormData();
@@ -171,11 +237,10 @@ function uploadChunk(blob, name, onProgress){
     xhr.open('POST', `https://api.telegram.org/bot${botToken}/sendDocument`);
     xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded);
     xhr.onload = () => {
-      try {
-        const r = JSON.parse(xhr.responseText);
-        if (!r.ok) return reject(new Error(r.description || 'Telegram error'));
-        resolve(r.result.document.file_id);
-      } catch (e) { reject(new Error('Bad response from Telegram')); }
+      let r;
+      try { r = JSON.parse(xhr.responseText); } catch (e) { return reject(new Error('Bad response from Telegram')); }
+      if (!r.ok) { const err = new Error(r.description || 'Telegram error'); err.retryAfter = r.parameters && r.parameters.retry_after; return reject(err); }
+      resolve(r.result.document.file_id);
     };
     xhr.onerror = () => reject(new Error('Network error'));
     xhr.send(fd);
@@ -185,10 +250,11 @@ function uploadChunk(blob, name, onProgress){
 $('fileInput').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
+  if (!currentUser) return showToast('Pehle login karo');
   if (!botToken || !channelId) { showToast('Pehle Telegram connect karo'); return switchView('telegram'); }
   if (file.size > MAX_SIZE) return showToast('Max file size 2048 MB hai');
 
-  const total = Math.ceil(file.size / CHUNK_SIZE), chunkIds = [];
+  const total = Math.max(1, Math.ceil(file.size / CHUNK_SIZE)), chunkIds = [];
   $('uploadProgress').classList.remove('hidden');
   try {
     for (let i = 0; i < total; i++) {
@@ -204,49 +270,43 @@ $('fileInput').addEventListener('change', async e => {
       let id, tries = 0;
       while (true) {
         try { id = await uploadChunk(blob, `${file.name}.part${i + 1}`, setP); break; }
-        catch (err) { if (++tries >= 3) throw err; await sleep(3000); }
+        catch (err) {
+          if (++tries >= 5) throw err;
+          await sleep(err.retryAfter ? (err.retryAfter + 1) * 1000 : 3000);
+        }
       }
       chunkIds.push(id);
       if (i < total - 1) await sleep(2000);
     }
-    await db.ref('files').push({ fileName: file.name, fileSize: file.size, fileType: file.type || '', totalChunks: total, chunkIds, botToken, uploadedAt: Date.now() });
+    const key = db.ref('files').push().key;
+    const rec = {
+      fileName: file.name, fileSize: file.size, fileType: file.type || '', totalChunks: total,
+      chunkSize: CHUNK_SIZE, chunkIds, encToken: await encryptToken(botToken),
+      ownerUid: currentUser.uid, uploadedAt: Date.now()
+    };
+    await db.ref().update({ ['files/' + key]: rec, ['shared/' + key]: rec });
     $('uploadStatus').textContent = 'Upload complete';
   } catch (err) { showToast('Upload failed: ' + err.message); }
   setTimeout(() => { $('uploadProgress').classList.add('hidden'); $('progressBar').style.width = '0%'; }, 2000);
 });
 
-// ---------- File list ----------
+// ---------- File list (sirf apni files) ----------
 function fmtSize(b){ return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB'; }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function loadFiles(){
-  if (!db) return showToast('Firebase connect nahi hua');
-  db.ref('files').on('value', snap => {
+  if (!db || !currentUser) return;
+  filesRef = db.ref('files').orderByChild('ownerUid').equalTo(currentUser.uid);
+  filesRef.on('value', snap => {
     const data = snap.val() || {}, ids = Object.keys(data).sort((a, b) => data[b].uploadedAt - data[a].uploadedAt);
     const totalBytes = ids.reduce((s, id) => s + (data[id].fileSize || 0), 0);
-    $('storage-summary').textContent = `${ids.length} files · ${(totalBytes / 1048576).toFixed(1)} MB stored`;
+    const mb = (totalBytes / 1048576).toFixed(1);
+    $('storage-summary').textContent = `${ids.length} files · ${mb} MB stored`;
+    $('dashFiles').textContent = ids.length; $('dashSize').textContent = mb + ' MB';
     $('fileList').innerHTML = ids.length ? ids.map(id => { const f = data[id]; return `
       <div class="flex items-center p-4 gap-3">
         <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-regular fa-file"></i></div>
         <div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${esc(f.fileName)}</p>
           <p class="text-xs text-slate-500">${fmtSize(f.fileSize)} · ${new Date(f.uploadedAt).toLocaleDateString()}</p></div>
         <button onclick="openShareModal('${id}')" class="text-slate-400 hover:text-indigo-600 p-2"><i class="fa-solid fa-share-nodes"></i></button>
-        <button onclick="deleteFile('${id}','${esc(f.fileName).replace(/'/g,'')}')" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-regular fa-trash-can"></i></button>
-      </div>`; }).join('') : '<div class="p-8 text-center text-slate-500 text-sm">No files yet</div>';
-  }, err => showToast('Firebase error: ' + err.message));
-}
-
-// ---------- Share / Delete ----------
-function openShareModal(id){
-  $('generatedLinkInput').value = `${location.origin}/d/${id}`;
-  $('shareModal').classList.remove('hidden'); $('shareModal').classList.add('flex');
-}
-function closeShareModal(){ $('shareModal').classList.add('hidden'); $('shareModal').classList.remove('flex'); }
-function copyLink(){ const i = $('generatedLinkInput'); i.select(); navigator.clipboard.writeText(i.value).then(() => alert('Link copied!')); }
-function deleteFile(id, name){
-  if (confirm(`Delete "${name}"?`)) db.ref('files/' + id).remove().catch(e => showToast(e.message));
-}
-
-renderConn(); loadFiles();
-</script>
-</body>
-</html>
+        <button onclick="deleteFile('${id}')" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-regular fa-trash-can"></i></button>
+      </div>`; }).join('') : '<div class="p-8 text-cent
