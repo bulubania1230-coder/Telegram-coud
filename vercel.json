@@ -1,5 +1,3 @@
 {
-  "rewrites": [
-    { "source": "/d/:id", "destination": "/api/download?id=:id" }
-  ]
+  "rewrites": [{ "source": "/d/:id", "destination": "/api/download?id=:id" }]
 }
