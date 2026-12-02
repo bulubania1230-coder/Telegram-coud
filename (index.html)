@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeleStore Cloud</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+.sidebar-active{background:#eef2ff;color:#4f46e5;font-weight:500}
+.view-section{display:none}.view-section.active{display:block}
+</style>
+</head>
+<body class="bg-[#f8fafc] text-slate-800 font-sans flex h-screen overflow-hidden">
+<div id="mobileOverlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden" onclick="closeSidebar()"></div>
+
+<div id="errorToast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[100] hidden items-center gap-3">
+  <i class="fa-solid fa-triangle-exclamation"></i><span id="errorToastMsg" class="text-sm">Error</span>
+  <button onclick="hideToast()" class="ml-3"><i class="fa-solid fa-xmark"></i></button>
+</div>
+
+<aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-30 -translate-x-full lg:translate-x-0 transition-transform flex flex-col">
+  <div class="h-16 flex items-center px-6 border-b border-slate-100">
+    <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white mr-3"><i class="fa-solid fa-paper-plane"></i></div>
+    <span class="font-semibold text-lg">TeleStore <span class="text-slate-400 font-normal">Cloud</span></span>
+  </div>
+  <div class="flex-1 py-4 px-3 space-y-1">
+    <p class="px-3 text-xs font-semibold text-slate-400 uppercase mb-2">Storage</p>
+    <a href="#" onclick="switchView('dashboard')" id="nav-dashboard" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-solid fa-border-all w-6 text-slate-400"></i> Dashboard</a>
+    <a href="#" onclick="switchView('files')" id="nav-files" class="flex items-center px-3 py-2.5 text-sm rounded-lg sidebar-active"><i class="fa-regular fa-folder-open w-6 text-indigo-600"></i> My files</a>
+    <a href="#" onclick="switchView('telegram')" id="nav-telegram" class="flex items-center px-3 py-2.5 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><i class="fa-regular fa-paper-plane w-6 text-slate-400"></i> Telegram</a>
+  </div>
+  <div class="p-4 border-t border-slate-100">
+    <div class="flex items-center bg-slate-50 p-2 rounded-xl">
+      <div class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold mr-3">F</div>
+      <div class="min-w-0"><p class="text-sm font-medium truncate">User Profile</p><p class="text-xs text-slate-500" id="connLabel">Not connected</p></div>
+    </div>
+  </div>
+</aside>
+
+<main class="flex-1 flex flex-col h-full w-full overflow-hidden">
+  <header class="h-16 bg-white border-b flex items-center px-4 lg:hidden">
+    <button onclick="openSidebar()" class="text-slate-500 mr-3"><i class="fa-solid fa-bars text-xl"></i></button>
+    <span class="font-semibold">TeleStore</span>
+  </header>
+  <div class="flex-1 overflow-y-auto p-4 md:p-8">
+
+    <div id="view-files" class="view-section active max-w-4xl mx-auto">
+      <h1 class="text-2xl font-bold">My files</h1>
+      <p class="text-slate-500 text-sm mt-1 mb-6" id="storage-summary">0 files · 0 MB stored</p>
+      <div class="inline-flex items-center px-4 py-2 bg-white border rounded-full text-sm text-slate-600 mb-6"><i class="fa-solid fa-server text-indigo-500 mr-2"></i> Chunked uploads · 4 MB parts</div>
+
+      <div class="border-2 border-dashed border-slate-300 bg-slate-50/50 rounded-2xl p-8 text-center hover:border-indigo-400 mb-6 relative">
+        <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+        <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-cloud-arrow-up text-xl"></i></div>
+        <h3 class="font-medium mb-1">Drop files here or click to browse</h3>
+        <p class="text-sm text-slate-500">Max file size 2048 MB · 4 MB chunks</p>
+        <div id="uploadProgress" class="hidden mt-6 text-left border-t pt-4">
+          <div class="flex justify-between text-sm font-medium mb-2"><span id="uploadStatus">Uploading...</span><span id="uploadPercent" class="text-indigo-600 font-bold">0%</span></div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5"><div id="progressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="bg-white border rounded-xl overflow-hidden shadow-sm"><div id="fileList" class="divide-y divide-slate-100"><div class="p-8 text-center text-slate-500 text-sm">Loading files...</div></div></div>
+    </div>
+
+    <div id="view-telegram" class="view-section max-w-2xl mx-auto">
+      <h1 class="text-2xl font-bold mb-6"><i class="fa-regular fa-paper-plane text-indigo-500"></i> Telegram storage</h1>
+      <div id="connectedCard" class="bg-white border rounded-2xl p-6 mb-6 hidden">
+        <h3 class="text-lg font-semibold mb-3">Status: <span class="bg-emerald-100 text-emerald-700 text-xs px-2 py-1 rounded-full">Active</span></h3>
+        <p class="text-sm text-slate-600">Bot: <span id="dispBotUsername" class="font-mono bg-slate-100 px-1 rounded"></span></p>
+        <button onclick="disconnectBot()" class="px-4 py-2 mt-4 bg-red-50 text-red-600 rounded-lg text-sm font-medium"><i class="fa-regular fa-trash-can mr-1"></i> Disconnect</button>
+      </div>
+      <div id="connectFormCard" class="bg-white border rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4">Connect storage</h2>
+        <label class="block text-sm font-medium mb-1">Bot token</label>
+        <input id="botTokenInput" placeholder="123456789:AA..." class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-4">
+        <label class="block text-sm font-medium mb-1">Channel ID</label>
+        <input id="channelIdInput" placeholder="-1001234567890" class="w-full border rounded-lg px-4 py-2.5 text-sm font-mono mb-6">
+        <button onclick="verifyAndConnect()" id="connectBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-lg"><i class="fa-solid fa-shield-halved"></i> Verify & connect</button>
+      </div>
+    </div>
+
+    <div id="view-dashboard" class="view-section max-w-4xl mx-auto"><h1 class="text-2xl font-bold">Dashboard</h1></div>
+  </div>
+</main>
+
+<div id="shareModal" class="fixed inset-0 bg-slate-900/40 z-[90] hidden items-center justify-center p-4">
+  <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
+    <div class="flex justify-between items-center mb-2"><h3 class="text-xl font-bold">Share Link</h3><button onclick="closeShareModal()"><i class="fa-solid fa-xmark text-slate-400"></i></button></div>
+    <p class="text-sm text-slate-500 mb-4">Anyone with the link can open or download the file directly.</p>
+    <div class="flex items-center bg-slate-50 border rounded-lg px-4 py-3 mb-4">
+      <input id="generatedLinkInput" readonly class="bg-transparent w-full text-sm outline-none">
+      <button onclick="copyLink()" class="text-slate-500 hover:text-indigo-600 ml-2"><i class="fa-regular fa-copy text-lg"></i></button>
+    </div>
+    <button onclick="closeShareModal()" class="w-full bg-indigo-600 text-white font-medium py-3 rounded-lg">Done</button>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCmF0sHo-QXjzbNxGfDfrUC8b85sn2Rj3w",
+  authDomain: "apks-5c4b8.firebaseapp.com",
+  databaseURL: "https://apks-5c4b8-default-rtdb.firebaseio.com",
+  projectId: "apks-5c4b8",
+  storageBucket: "apks-5c4b8.firebasestorage.app",
+  messagingSenderId: "660483154370",
+  appId: "1:660483154370:web:5cc91199bfa2e3d133765b"
+};
+let db;
+try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) { console.error(e); }
+
+let botToken = localStorage.getItem('tg_token') || "";
+let channelId = localStorage.getItem('tg_channel') || "";
+let botUsername = localStorage.getItem('tg_username') || "";
+const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB
+const MAX_SIZE = 2048 * 1024 * 1024;
+const $ = id => document.getElementById(id);
+
+function showToast(msg){ $('errorToastMsg').textContent = msg; $('errorToast').classList.remove('hidden'); $('errorToast').classList.add('flex'); setTimeout(hideToast, 6000); }
+function hideToast(){ $('errorToast').classList.add('hidden'); $('errorToast').classList.remove('flex'); }
+
+function openSidebar(){ $('sidebar').classList.remove('-translate-x-full'); $('mobileOverlay').classList.remove('hidden'); }
+function closeSidebar(){ $('sidebar').classList.add('-translate-x-full'); $('mobileOverlay').classList.add('hidden'); }
+function switchView(v){
+  document.querySelectorAll('.view-section').forEach(e => e.classList.remove('active'));
+  $('view-' + v).classList.add('active');
+  document.querySelectorAll('aside a').forEach(a => { a.classList.remove('sidebar-active'); a.querySelector('i').className = a.querySelector('i').className.replace('text-indigo-600','text-slate-400'); });
+  const n = $('nav-' + v); n.classList.add('sidebar-active'); n.querySelector('i').className = n.querySelector('i').className.replace('text-slate-400','text-indigo-600');
+  if (innerWidth < 1024) closeSidebar();
+}
+
+// ---------- Telegram connect ----------
+function renderConn(){
+  const ok = botToken && channelId;
+  $('connectedCard').classList.toggle('hidden', !ok);
+  $('connectFormCard').classList.toggle('hidden', !!ok);
+  $('dispBotUsername').textContent = '@' + botUsername;
+  $('connLabel').textContent = ok ? 'Connected' : 'Not connected';
+}
+async function verifyAndConnect(){
+  const token = $('botTokenInput').value.trim(), channel = $('channelIdInput').value.trim();
+  if (!token || !channel) return showToast('Bot token aur Channel ID required hai');
+  const btn = $('connectBtn'); btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+  try {
+    const me = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json();
+    if (!me.ok) throw new Error('Invalid Bot Token');
+    const chat = await (await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${encodeURIComponent(channel)}`)).json();
+    if (!chat.ok) throw new Error('Channel ID galat hai ya bot admin nahi hai');
+    botToken = token; channelId = channel; botUsername = me.result.username;
+    localStorage.setItem('tg_token', token); localStorage.setItem('tg_channel', channel); localStorage.setItem('tg_username', botUsername);
+    renderConn(); switchView('files');
+  } catch (e) { showToast(e.message); }
+  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify & connect';
+}
+function disconnectBot(){
+  ['tg_token','tg_channel','tg_username'].forEach(k => localStorage.removeItem(k));
+  botToken = channelId = botUsername = ''; renderConn();
+}
+
+// ---------- Upload ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function uploadChunk(blob, name, onProgress){
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('chat_id', channelId);
+    fd.append('document', blob, name);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.telegram.org/bot${botToken}/sendDocument`);
+    xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded);
+    xhr.onload = () => {
+      try {
+        const r = JSON.parse(xhr.responseText);
+        if (!r.ok) return reject(new Error(r.description || 'Telegram error'));
+        resolve(r.result.document.file_id);
+      } catch (e) { reject(new Error('Bad response from Telegram')); }
+    };
+    xhr.onerror = () => reject(new Error('Network error'));
+    xhr.send(fd);
+  });
+}
+
+$('fileInput').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (!botToken || !channelId) { showToast('Pehle Telegram connect karo'); return switchView('telegram'); }
+  if (file.size > MAX_SIZE) return showToast('Max file size 2048 MB hai');
+
+  const total = Math.ceil(file.size / CHUNK_SIZE), chunkIds = [];
+  $('uploadProgress').classList.remove('hidden');
+  try {
+    for (let i = 0; i < total; i++) {
+      const blob = file.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+      const base = i * CHUNK_SIZE;
+      const setP = loaded => {
+        const pct = Math.min(100, Math.round((base + loaded) / file.size * 100));
+        $('progressBar').style.width = pct + '%';
+        $('uploadPercent').textContent = pct + '%';
+        $('uploadStatus').textContent = `Uploading chunk ${i + 1}/${total} (${pct}%)`;
+      };
+      setP(0);
+      let id, tries = 0;
+      while (true) {
+        try { id = await uploadChunk(blob, `${file.name}.part${i + 1}`, setP); break; }
+        catch (err) { if (++tries >= 3) throw err; await sleep(3000); }
+      }
+      chunkIds.push(id);
+      if (i < total - 1) await sleep(2000);
+    }
+    await db.ref('files').push({ fileName: file.name, fileSize: file.size, fileType: file.type || '', totalChunks: total, chunkIds, botToken, uploadedAt: Date.now() });
+    $('uploadStatus').textContent = 'Upload complete';
+  } catch (err) { showToast('Upload failed: ' + err.message); }
+  setTimeout(() => { $('uploadProgress').classList.add('hidden'); $('progressBar').style.width = '0%'; }, 2000);
+});
+
+// ---------- File list ----------
+function fmtSize(b){ return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB'; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function loadFiles(){
+  if (!db) return showToast('Firebase connect nahi hua');
+  db.ref('files').on('value', snap => {
+    const data = snap.val() || {}, ids = Object.keys(data).sort((a, b) => data[b].uploadedAt - data[a].uploadedAt);
+    const totalBytes = ids.reduce((s, id) => s + (data[id].fileSize || 0), 0);
+    $('storage-summary').textContent = `${ids.length} files · ${(totalBytes / 1048576).toFixed(1)} MB stored`;
+    $('fileList').innerHTML = ids.length ? ids.map(id => { const f = data[id]; return `
+      <div class="flex items-center p-4 gap-3">
+        <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-regular fa-file"></i></div>
+        <div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${esc(f.fileName)}</p>
+          <p class="text-xs text-slate-500">${fmtSize(f.fileSize)} · ${new Date(f.uploadedAt).toLocaleDateString()}</p></div>
+        <button onclick="openShareModal('${id}')" class="text-slate-400 hover:text-indigo-600 p-2"><i class="fa-solid fa-share-nodes"></i></button>
+        <button onclick="deleteFile('${id}','${esc(f.fileName).replace(/'/g,'')}')" class="text-slate-400 hover:text-red-600 p-2"><i class="fa-regular fa-trash-can"></i></button>
+      </div>`; }).join('') : '<div class="p-8 text-center text-slate-500 text-sm">No files yet</div>';
+  }, err => showToast('Firebase error: ' + err.message));
+}
+
+// ---------- Share / Delete ----------
+function openShareModal(id){
+  $('generatedLinkInput').value = `${location.origin}/d/${id}`;
+  $('shareModal').classList.remove('hidden'); $('shareModal').classList.add('flex');
+}
+function closeShareModal(){ $('shareModal').classList.add('hidden'); $('shareModal').classList.remove('flex'); }
+function copyLink(){ const i = $('generatedLinkInput'); i.select(); navigator.clipboard.writeText(i.value).then(() => alert('Link copied!')); }
+function deleteFile(id, name){
+  if (confirm(`Delete "${name}"?`)) db.ref('files/' + id).remove().catch(e => showToast(e.message));
+}
+
+renderConn(); loadFiles();
+</script>
+</body>
+</html>
